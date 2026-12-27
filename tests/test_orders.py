@@ -384,3 +384,9 @@ def test_no_source_file_calls_a_zerodha_order_method():
     text = "\n".join(f.read_text() for f in SRC.glob("*.py"))
     for name in ("place_order", "modify_order", "place_gtt", "place_mf_order", "convert_position", "--confirm"):
         assert name not in text
+
+
+def test_default_limits_are_the_ones_mudit_chose(monkeypatch):
+    monkeypatch.delenv("PRACTICE_MAX_ORDER_INR", raising=False)
+    monkeypatch.delenv("PRACTICE_DAILY_LIMIT_INR", raising=False)
+    assert Limits.from_env() == Limits(max_order=50000, daily_total=100000)

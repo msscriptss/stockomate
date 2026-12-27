@@ -24,9 +24,9 @@ from pathlib import Path
 
 INDIA = timezone(timedelta(hours=5, minutes=30))
 
-# GUESSES, not Mudit's numbers. Override them in .env.
-GUESSED_MAX_ORDER_INR = "10000"
-GUESSED_DAILY_LIMIT_INR = "25000"
+# Chosen by Mudit on 2026-12-28. Override them in .env.
+DEFAULT_MAX_ORDER_INR = "50000"
+DEFAULT_DAILY_LIMIT_INR = "100000"
 
 DEFAULT_DB = Path(__file__).resolve().parent.parent / "practice_trades.db"
 
@@ -85,8 +85,8 @@ class Limits:
     @classmethod
     def from_env(cls):
         return cls(
-            max_order=_limit_from_env("PRACTICE_MAX_ORDER_INR", GUESSED_MAX_ORDER_INR),
-            daily_total=_limit_from_env("PRACTICE_DAILY_LIMIT_INR", GUESSED_DAILY_LIMIT_INR),
+            max_order=_limit_from_env("PRACTICE_MAX_ORDER_INR", DEFAULT_MAX_ORDER_INR),
+            daily_total=_limit_from_env("PRACTICE_DAILY_LIMIT_INR", DEFAULT_DAILY_LIMIT_INR),
         )
 
 
