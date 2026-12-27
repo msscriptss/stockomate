@@ -18,13 +18,15 @@ class AIError(Exception):
 def build_agent(name: str, instructions: str, tools: Sequence[Callable[[str], str]] = ()):
     """An agent on the chosen service. Each tool takes one string, described by its docstring."""
     provider = _setting("AI_PROVIDER").lower() or "claude"
-    if provider not in ("claude", "openrouter", "openai"):
-        raise AIError(f"AI_PROVIDER is '{provider}'. Use claude, openrouter or openai.")
+    if provider not in ("claude", "codex", "openrouter", "openai"):
+        raise AIError(f"AI_PROVIDER is '{provider}'. Use claude, codex, openrouter or openai.")
     base_url = _setting("AI_BASE_URL")
     if base_url and provider != "openai":
         raise AIError("AI_BASE_URL only works with AI_PROVIDER=openai. Remove one of them.")
     if provider == "claude":
         return _claude_agent(name, instructions, tools)
+    if provider == "codex":
+        return _codex_agent(name, instructions, tools)
     # telemetry=False: Agno otherwise reports each run to its makers.
     return Agent(name=name, instructions=instructions, tools=list(tools),
                  model=_chat_model(provider, base_url), telemetry=False)
@@ -58,6 +60,17 @@ def _chat_model(provider: str, base_url: str):
         return OpenRouter(id=model, api_key=key)
     # A local router may not ask for a key, but the client library insists on some value.
     return OpenAILike(id=model, api_key=key or "not-needed", base_url=base_url or "https://api.openai.com/v1")
+
+
+def _codex_agent(name: str, instructions: str, tools: Sequence[Callable[[str], str]]):
+    from . import codex
+
+    if not codex.signed_in():
+        raise AIError(f"Codex is not signed in. Run `{codex.SIGN_IN}` in the Stockomate folder.")
+    try:
+        return codex.build_agent(name, instructions, _setting("AI_MODEL"), with_prices=bool(tools))
+    except ImportError as error:
+        raise AIError("Codex is not installed. Run `pip install -r requirements-codex.txt`.") from error
 
 
 def _claude_agent(name: str, instructions: str, tools: Sequence[Callable[[str], str]]):
