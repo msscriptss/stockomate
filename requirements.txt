@@ -1,7 +1,7 @@
-kiteconnect
 crewai
 pydantic
 requests
 beautifulsoup4
 python-dotenv
-onetimepass
+gspread>=6
+tzdata

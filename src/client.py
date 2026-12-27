@@ -1,56 +1,56 @@
-from kiteconnect import KiteConnect
-from .models import Portfolio, Stock
 import logging
+from datetime import date
+from typing import Any, Dict, Optional
+
+from .kite_cli import KiteCli, KiteError
+from .models import Portfolio, Stock
 
 logger = logging.getLogger(__name__)
 
-class ZerodhaClient:
-    def __init__(self, api_key: str, access_token: str = None):
-        self.api_key = api_key
-        self.access_token = access_token
-        self.kite = KiteConnect(api_key=self.api_key)
-        
-        if self.access_token:
-            self.kite.set_access_token(self.access_token)
-        # Note: If no access_token is provided, we assume the user might need to handle login flows/request token exchange.
-        # But for this CLI automation, we stick to requiring pre-generated tokens often or just api_key acting as auth for sim.
-        
-    def fetch_portfolio(self) -> Portfolio:
-        """
-        Fetches holdings from Zerodha and converts to Portfolio model.
-        """
-        try:
-            # holdings = self.kite.holdings()
-            # For development without real credentials, we might need a mock mode.
-            # But implementing the real call:
-            if not self.access_token:
-                logger.warning("No access token provided. Calls might fail if not authenticated.")
-            
-            # Real call
-            # holdings_response = self.kite.holdings()
-            
-            # MOCKING for initial run if call fails or just to have structure
-            # In a real scenario, we'd uncomment the above.
-            # For now, let's wrap it in a try-catch that raises or mocks if dev mode.
-            # Let's assume we want real code.
-            holdings_response = self.kite.holdings()
-            logger.info(f"Raw holdings response received. Count: {len(holdings_response)}")
-            logger.debug(f"Holdings Payload: {holdings_response}")
-            
-            stocks = []
-            for h in holdings_response:
-                stock = Stock(
-                    symbol=h['tradingsymbol'],
-                    quantity=h['quantity'],
-                    average_price=h['average_price'],
-                    current_price=h['last_price']
-                )
-                stocks.append(stock)
-                logger.debug(f"Parsed Stock: {stock}")
-            
-            return Portfolio(stocks=stocks)
+# Enough holdings to see whether the market traded, even if a few of them did not.
+QUOTE_SAMPLE = 20
 
-        except Exception as e:
-            logger.error(f"Failed to fetch holdings: {e}")
-            # Reraise or return empty?
-            raise e
+
+class ZerodhaClient:
+    def __init__(self, cli: Optional[KiteCli] = None):
+        self.cli = cli or KiteCli()
+
+    def fetch_portfolio(self) -> Portfolio:
+        """Fetches holdings from Zerodha. Raises KiteError or LoginRequired."""
+        holdings = self.cli.holdings()
+        try:
+            return Portfolio(stocks=[_to_stock(holding) for holding in holdings])
+        except (AttributeError, KeyError, TypeError, ValueError) as error:
+            raise KiteError(f"Kite returned holdings in an unexpected format: {error!r}") from error
+
+    def market_traded_on(self, day: date, portfolio: Portfolio) -> Optional[bool]:
+        """Whether any held stock traded on `day`, or None if quotes can't tell."""
+        instruments = [f"{s.exchange}:{s.symbol}" for s in portfolio.stocks[:QUOTE_SAMPLE]]
+        if not instruments:
+            return None
+        try:
+            quotes = self.cli.quotes(instruments)
+            trades = [q["last_trade_time"] for q in quotes.values() if q.get("last_trade_time")]
+        except (AttributeError, KiteError) as error:
+            logger.warning("Could not check whether the market was open: %s", error)
+            return None
+        if not trades:
+            return None
+        return any(str(trade).startswith(day.isoformat()) for trade in trades)
+
+
+def _to_stock(holding: Dict[str, Any]) -> Stock:
+    # `quantity` is only the free shares. Kite's own total adds these other three.
+    quantity = (
+        holding["quantity"]
+        + (holding.get("t1_quantity") or 0)
+        + (holding.get("collateral_quantity") or 0)
+        + ((holding.get("mtf") or {}).get("quantity") or 0)
+    )
+    return Stock(
+        symbol=holding["tradingsymbol"],
+        exchange=holding.get("exchange") or "NSE",
+        quantity=quantity,
+        average_price=holding["average_price"],
+        current_price=holding["last_price"] or None,  # Kite sends 0 for an unpriced holding
+    )

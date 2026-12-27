@@ -3,6 +3,7 @@ from typing import List, Optional
 
 class Stock(BaseModel):
     symbol: str
+    exchange: str = "NSE"
     quantity: int
     average_price: float
     current_price: Optional[float] = None
@@ -26,5 +27,6 @@ class Portfolio(BaseModel):
         Updates profit_loss_percent for all stocks if current_price is available.
         """
         for stock in self.stocks:
-            if stock.current_price is not None:
+            # Bonus or transferred shares can have an average price of 0.
+            if stock.current_price is not None and stock.average_price:
                 stock.profit_loss_percent = ((stock.current_price - stock.average_price) / stock.average_price) * 100
