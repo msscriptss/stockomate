@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 # Load environment variables from .env file
 load_dotenv()
 
+from .alerts import check_and_alert, send_alert
 from .client import ZerodhaClient
 from .daily import DEFAULT_RUN_AT, IST, DailyCheck
 from .history import GoogleSheetHistory
@@ -51,13 +52,6 @@ def open_history():
     logger.warning("GOOGLE_SHEET_ID or GOOGLE_SERVICE_ACCOUNT_FILE is not set, so no history will be kept.")
     return None
 
-def send_alert(text: str):
-    try:
-        from . import alerts
-    except ImportError:
-        return  # the phone alerts are not installed; the failure is already in the log
-    alerts.send_alert(text)
-
 def run_analysis_cycle(portfolio: Portfolio):
     logger.info(f"Fetched {len(portfolio.stocks)} stocks.")
 
@@ -68,6 +62,7 @@ def run_analysis_cycle(portfolio: Portfolio):
 
     # Identify stocks with > 10% gain
     portfolio.calculate_metrics() # Ensure metrics are updated
+    check_and_alert(portfolio)
     high_gainers = [s for s in portfolio.stocks if s.profit_loss_percent is not None and s.profit_loss_percent > 10]
 
     if high_gainers:

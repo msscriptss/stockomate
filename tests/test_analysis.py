@@ -44,7 +44,7 @@ def test_sample_holdings_produce_a_report(client, llm, capsys):
         Stock(symbol="SAMPLEFLAT", quantity=5, average_price=200, current_price=202),
     ])
 
-    main.run_analysis_cycle(client)
+    main.run_analysis_cycle(client.fetch_portfolio())
 
     report = capsys.readouterr().out.split("=== AI Analysis Report ===")[1]
     assert "scripted answer 2" in report
@@ -63,7 +63,7 @@ def test_no_model_call_when_nothing_gained_enough(client, llm, capsys):
         Stock(symbol="SAMPLEFLAT", quantity=5, average_price=200, current_price=202),
     ])
 
-    main.run_analysis_cycle(client)
+    main.run_analysis_cycle(client.fetch_portfolio())
 
     assert llm._prompts == []
     assert "AI Analysis Report" not in capsys.readouterr().out
