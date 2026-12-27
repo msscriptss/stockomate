@@ -1,4 +1,5 @@
 import logging
+import re
 import xml.etree.ElementTree as ET
 
 import requests
@@ -7,6 +8,11 @@ from crewai.tools import tool
 logger = logging.getLogger(__name__)
 
 NEWS_FEED_URL = "https://news.google.com/rss/search"
+# Google News also lists brokers' live price pages. These match their titles, not real headlines.
+PRICE_PAGE = re.compile(
+    r"\b(share|stock) price( today)?\s*(,|-|$)|\boption chain\b|\bmarket cap [\u2013-]|\bstock forecast & analyst",
+    re.IGNORECASE,
+)
 
 def get_stock_news(ticker: str, limit: int = 3) -> str:
     """
@@ -18,10 +24,11 @@ def get_stock_news(ticker: str, limit: int = 3) -> str:
     try:
         response = requests.get(NEWS_FEED_URL, params=params, timeout=10)
         response.raise_for_status()
-        items = ET.fromstring(response.content).findall("./channel/item")[:limit]
+        items = ET.fromstring(response.content).findall("./channel/item")
     except (requests.RequestException, ET.ParseError) as e:
         logger.warning(f"News lookup failed for {symbol}: {e}")
         return f"NEWS MISSING: the lookup failed ({type(e).__name__})"
+    items = [i for i in items if not PRICE_PAGE.search(i.findtext("title", ""))][:limit]
     if not items:
         return "NEWS MISSING: no headlines found in the last 7 days"
     # pubDate looks like 'Fri, 25 Dec 2026 08:00:00 GMT'; keep the date part.
