@@ -9,10 +9,13 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from .client import ZerodhaClient
+from .log_safety import RedactingFormatter, hide_from_logs
 from .models import Portfolio
 # from .agents import StockAnalyst # Will be implemented later
 
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+log_handler = logging.StreamHandler()
+log_handler.setFormatter(RedactingFormatter('%(asctime)s - %(levelname)s - %(message)s'))
+logging.basicConfig(level=logging.INFO, handlers=[log_handler])
 logger = logging.getLogger(__name__)
 
 def main():
@@ -46,7 +49,7 @@ def main():
             
             try:
                 request_token = perform_zerodha_login(api_key, args.username, args.password, args.totp_secret)
-                logger.info(f"Generated Request Token: {request_token}")
+                hide_from_logs(request_token)
                 
                 # Exchange for access token
                 logger.info("Exchanging Request Token for Access Token...")
@@ -54,8 +57,7 @@ def main():
                 data = kite.generate_session(request_token, api_secret=args.api_secret)
                 access_token = data["access_token"]
                 logger.info("Successfully generated Access Token!")
-                logger.info(f"SESSION ACCESS TOKEN: {access_token}") 
-                logger.warning("Please save this access token to your .env to avoid login on every run.")
+                logger.info("The token is used for this run only. It is not logged or saved.")
                 
             except Exception as e:
                 logger.error(f"Auto-login failed: {e}")
@@ -63,6 +65,7 @@ def main():
         else:
              parser.error("Access Token is missing. Provide either --access-token OR (--username, --password, --totp-secret, --api-secret) for auto-login.")
 
+    hide_from_logs(access_token)
     logger.info("Starting Stockomate...")
     
     # Initialize Client
@@ -104,13 +107,14 @@ def run_analysis_cycle(client: ZerodhaClient):
             for stock in high_gainers:
                 print(f"- {stock.symbol}: {stock.profit_loss_percent:.2f}% gain")
         else:
-            logger.info("No stocks with > 10% gain found.")
+            logger.info("No stocks with > 10% gain found. Skipping AI analysis.")
+            return
 
         # Trigger CrewAI Agents
         from .agents import StockCrew
         crew = StockCrew()
         logger.info("Starting AI Analysis...")
-        analysis_result = crew.analyze_portfolio(high_gainers)
+        analysis_result = crew.analyze_portfolio(Portfolio(stocks=high_gainers))
         print("\n=== AI Analysis Report ===")
         print(analysis_result)
 

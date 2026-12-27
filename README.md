@@ -7,14 +7,14 @@ Stockomate is an intelligent CLI application that monitors your Zerodha portfoli
 - **Portfolio Integration**: Connects with Zerodha Kite Connect to fetch real-time holdings.
 - **Performance Tracking**: Automatically identifies and highlights stocks with >10% unrealized gains.
 - **AI Analysis**: Uses **CrewAI** (powered by OpenAI) to:
-    - Scrape real-time prices from Yahoo Finance (fallback mechanism).
-    - Research market sentiment and news.
+    - Check current prices on NSE (through nsepython).
+    - Consider the week's headlines from Google News. The report lists the headlines used, and says `NEWS MISSING` for any stock without them.
     - Provide buy/sell/hold recommendations.
 - **Daemon Mode**: Can run continuously to monitor your portfolio daily.
 
 ## Prerequisites
 
-- **Python 3.9+**
+- **Python 3.10 to 3.13** (required by CrewAI)
 - **Zerodha Account**: You need an `api_key` and `access_token` from [Kite Connect](https://kite.trade/).
 - **OpenAI API Key**: Required for the AI agents.
 
@@ -58,7 +58,7 @@ Or with CLI args:
 *Note: If your `api-key` acts as the auth token in your setup, you can omit `--access-token`.*
 
 ### Run with Automated Login
-If you don't have an access token, provide your credentials and TOTP secret. The app will log in and generate a token for you:
+If you don't have an access token, provide your credentials and TOTP secret. The app will log in and generate a token for that run. The token is never logged or saved:
 
 ```bash
 ./venv/bin/python3 -m src.main \
@@ -88,10 +88,20 @@ View all available arguments:
 ./venv/bin/python3 -m src.main --help
 ```
 
+## Tests
+
+The tests use made-up holdings. They do not contact Zerodha, NSE, a news site or an AI model.
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
 ## Project Structure
 
 - `src/main.py`: Application entry point.
 - `src/client.py`: Wrapper for Zerodha KiteConnect.
 - `src/agents.py`: CrewAI agents configuration.
-- `src/tools.py`: Custom tools (e.g., Stock Price Scraper).
+- `src/tools.py`: Stock price tools and the news lookup.
+- `src/log_safety.py`: Keeps tokens out of the log.
 - `src/models.py`: Pydantic data models.
