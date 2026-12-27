@@ -88,7 +88,7 @@ python -m src.orders reject 1
 ```
 
 - A practice trade is saved only after you approve it. A proposal expires at midnight, India time.
-- **Limits (change them in `.env`)**: `PRACTICE_MAX_ORDER_INR=50000` for one order and `PRACTICE_DAILY_LIMIT_INR=100000` for all approved buys and sells in a day.
+- **Limits (guesses, please set your own in `.env`)**: `PRACTICE_MAX_ORDER_INR=10000` for one order and `PRACTICE_DAILY_LIMIT_INR=25000` for all approved buys and sells in a day.
 - Each stock can be bought once and sold once per day.
 - If [Kite CLI](https://github.com/zerodha/kite-cli) is installed, `approve` first shows its dry run of the order. It runs with `--dry-run` and without your Kite login token.
 - Trades are kept in `practice_trades.db`, which git ignores.
