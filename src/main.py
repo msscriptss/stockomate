@@ -10,6 +10,7 @@ load_dotenv()
 
 from .client import ZerodhaClient
 from .models import Portfolio
+from .alerts import check_and_alert
 # from .agents import StockAnalyst # Will be implemented later
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -106,6 +107,7 @@ def run_analysis_cycle(client: ZerodhaClient, practice_book=None):
         
         # Identify stocks with > 10% gain
         portfolio.calculate_metrics() # Ensure metrics are updated
+        check_and_alert(portfolio)
         high_gainers = [s for s in portfolio.stocks if s.profit_loss_percent is not None and s.profit_loss_percent > 10]
         
         if high_gainers:

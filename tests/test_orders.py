@@ -256,8 +256,9 @@ class FakeClient:
 def cycle(monkeypatch):
     from unittest.mock import MagicMock
     monkeypatch.setitem(sys.modules, "src.agents", MagicMock())
-    from src.main import run_analysis_cycle
-    return run_analysis_cycle
+    from src import main
+    monkeypatch.setattr(main, "check_and_alert", lambda portfolio: None)  # no Telegram, no history file
+    return main.run_analysis_cycle
 
 
 def test_app_run_proposes_but_records_nothing(cycle, book, capsys):

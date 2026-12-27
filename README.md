@@ -76,6 +76,18 @@ Run the tool in the background (checks periodically):
 ```bash
 ./venv/bin/python3 -m src.main --api-key YOUR_ZERODHA_API_KEY -d
 ```
+### Phone Alerts
+Each check sends one Telegram message when a holding reaches a 10% gain or a 10% loss, measured from your average price. It alerts again only after the holding has been back inside the limits, or has reached the other limit.
+
+1. In Telegram, message `@BotFather`, send `/newbot`, and copy the token into `TELEGRAM_BOT_TOKEN` in `.env`.
+2. Send your new bot any message, then open `https://api.telegram.org/bot<token>/getUpdates` in a browser. Copy the number at `message.chat.id` into `TELEGRAM_CHAT_ID`.
+3. Send a test message:
+   ```bash
+   ./venv/bin/python3 -c "from dotenv import load_dotenv; load_dotenv('.env'); from src.alerts import send_alert; send_alert('Stockomate test')"
+   ```
+
+Change the limits with `GAIN_ALERT_PERCENT` and `LOSS_ALERT_PERCENT`. Alerts already sent are remembered in `alert_state.json` (move it with `ALERT_STATE_FILE`); keep that file between runs, or alerts will repeat.
+
 ### Practice Trades
 Practice trades are simulated. Nothing in this app sends an order to Zerodha.
 
@@ -113,3 +125,4 @@ View all available arguments:
 - `src/agents.py`: CrewAI agents configuration.
 - `src/tools.py`: Custom tools (e.g., Stock Price Scraper).
 - `src/models.py`: Pydantic data models.
+- `src/alerts.py`: Gain and loss checks, and the Telegram alert sender.
