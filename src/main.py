@@ -73,7 +73,7 @@ def run_analysis_cycle(portfolio: Portfolio):
         logger.info("No stocks with > 10% gain found. Skipping AI analysis.")
         return
 
-    # Trigger CrewAI Agents
+    # Imported here: the AI libraries are slow to load and most runs don't need them
     from .agents import StockCrew
     crew = StockCrew()
     logger.info("Starting AI Analysis...")

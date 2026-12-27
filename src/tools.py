@@ -3,7 +3,6 @@ import re
 import xml.etree.ElementTree as ET
 
 import requests
-from crewai.tools import tool
 
 logger = logging.getLogger(__name__)
 
@@ -35,8 +34,8 @@ def get_stock_news(ticker: str, limit: int = 3) -> str:
     return "\n".join(f"{i.findtext('title', '')} ({i.findtext('pubDate', '')[:16]})" for i in items)
 
 class StockTools:
-  @tool("Scrape Stock Prices (Bulk)")
-  def scrape_stock_prices(tickers: str):
+  @staticmethod
+  def scrape_stock_prices(tickers: str) -> str:
     """
     Scrapes the current stock price for multiple ticker symbols concurrently.
     Expects a comma-separated list of tickers (e.g., 'RELIANCE, TCS, INFOSYS').
@@ -77,8 +76,8 @@ class StockTools:
     
     return "\n".join(output)
 
-  @tool("Scrape Stock Price")
-  def scrape_stock_price(ticker: str):
+  @staticmethod
+  def scrape_stock_price(ticker: str) -> str:
     """
     Scrapes the current stock price for a given ticker symbol using nsepython.
     Expects ticker in a common format (e.g., 'RELIANCE', 'TCS').

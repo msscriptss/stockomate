@@ -1,11 +1,7 @@
-import os
 import sys
 from unittest.mock import MagicMock
 
 import pytest
-
-# Set before crewai is imported: tests must not send telemetry.
-os.environ["CREWAI_DISABLE_TELEMETRY"] = "true"
 
 
 @pytest.fixture
