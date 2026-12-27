@@ -1,16 +1,10 @@
-import pytest
-from unittest.mock import MagicMock
-import sys
 import time
 
-# Mock nsepython
-mock_nse = MagicMock()
-sys.modules['nsepython'] = mock_nse
 from src.tools import StockTools
 
 class TestConcurrency:
     
-    def test_concurrent_execution_speed(self):
+    def test_concurrent_execution_speed(self, mock_nse):
         """
         Verify that scraping 5 items executes concurrently.
         Each item takes 0.5s. Sequential would be 2.5s. Concurrent should be ~0.5s.
@@ -23,7 +17,7 @@ class TestConcurrency:
         
         tickers = "A,B,C,D,E"
         start_time = time.time()
-        StockTools.scrape_stock_prices(tickers)
+        StockTools.scrape_stock_prices.run(tickers)
         end_time = time.time()
         
         duration = end_time - start_time

@@ -1,9 +1,31 @@
-import requests
-from bs4 import BeautifulSoup
-from langchain.tools import tool
 import logging
+import xml.etree.ElementTree as ET
+
+import requests
+from crewai.tools import tool
 
 logger = logging.getLogger(__name__)
+
+NEWS_FEED_URL = "https://news.google.com/rss/search"
+
+def get_stock_news(ticker: str, limit: int = 3) -> str:
+    """
+    Returns the week's top headlines for an NSE stock, one per line.
+    When there are none to show, the text starts with 'NEWS MISSING' and says why.
+    """
+    symbol = ticker.replace(".NS", "").replace(".BO", "")
+    params = {"q": f'"{symbol}" NSE share when:7d', "hl": "en-IN", "gl": "IN", "ceid": "IN:en"}
+    try:
+        response = requests.get(NEWS_FEED_URL, params=params, timeout=10)
+        response.raise_for_status()
+        items = ET.fromstring(response.content).findall("./channel/item")[:limit]
+    except (requests.RequestException, ET.ParseError) as e:
+        logger.warning(f"News lookup failed for {symbol}: {e}")
+        return f"NEWS MISSING: the lookup failed ({type(e).__name__})"
+    if not items:
+        return "NEWS MISSING: no headlines found in the last 7 days"
+    # pubDate looks like 'Fri, 25 Dec 2026 08:00:00 GMT'; keep the date part.
+    return "\n".join(f"{i.findtext('title', '')} ({i.findtext('pubDate', '')[:16]})" for i in items)
 
 class StockTools:
   @tool("Scrape Stock Prices (Bulk)")
@@ -73,11 +95,3 @@ class StockTools:
     except Exception as e:
         logger.error(f"Error fetching price for {ticker}: {str(e)}")
         return f"Error fetching price for {ticker}: {str(e)}"
-
-  @tool("Scrape Stock News")
-  def scrape_stock_news(ticker: str):
-      """
-      Scrapes recent news headlines for a stock.
-      """
-      # Placeholder for news scraping
-      return f"Latest news for {ticker}: ... (Scraping implementation pending)"

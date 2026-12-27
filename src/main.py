@@ -75,7 +75,8 @@ def run_analysis_cycle(portfolio: Portfolio):
         for stock in high_gainers:
             print(f"- {stock.symbol}: {stock.profit_loss_percent:.2f}% gain")
     else:
-        logger.info("No stocks with > 10% gain found.")
+        logger.info("No stocks with > 10% gain found. Skipping AI analysis.")
+        return
 
     # Trigger CrewAI Agents
     from .agents import StockCrew
