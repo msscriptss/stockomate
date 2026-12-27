@@ -60,6 +60,6 @@ class KiteCli:
             message = error.get("message", "unknown error")
             # An expired session has the generic type "Error", so its text is the only sign.
             if error.get("type") in ("MissingSession", "TokenException") or "session expired" in message:
-                raise LoginRequired(f"{message}. {LOGIN_HINT}")
+                raise LoginRequired(f"you are not signed in to Kite, or the session expired. {LOGIN_HINT}")
             raise KiteError(message)
         return data
