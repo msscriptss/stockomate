@@ -34,3 +34,6 @@ wheels/
 
 # Logs
 *.log
+
+# Practice trades
+practice_trades.db*
