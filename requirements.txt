@@ -1,7 +1,7 @@
 kiteconnect
-crewai
+crewai>=1.15,<2
+nsepython>=2.101
 pydantic
 requests
-beautifulsoup4
 python-dotenv
 onetimepass
