@@ -43,3 +43,24 @@ def test_expired_login_exits_with_an_error_and_says_what_to_do(run):
 
 def test_bad_run_time_is_a_usage_error(run):
     assert run("-d", "--run-at", "09:00").returncode == 2
+
+
+def test_daily_check_proposes_practice_sells_from_kite_holdings(run, tmp_path, monkeypatch, capsys):
+    from unittest.mock import MagicMock
+    from src import main
+    run.kite.reply("portfolio holdings", [holding("UP", 5, last=120.0), holding("FLAT", last=101.0)])
+    monkeypatch.setitem(sys.modules, "src.agents", MagicMock())
+    for name, value in {"KITE_CLI_PATH": str(run.kite.path), "ALERT_STATE_FILE": str(tmp_path / "alerts.json"),
+                        "PRACTICE_DB": str(tmp_path / "practice.db"), "GOOGLE_SHEET_ID": "",
+                        "TELEGRAM_BOT_TOKEN": ""}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(sys, "argv", ["stockomate", "--practice-trades"])
+
+    with pytest.raises(SystemExit) as finished:
+        main.main()
+
+    assert finished.value.code == 0
+    out = capsys.readouterr().out
+    assert "SELL 5 UP" in out and "approve 1" in out
+    assert "FLAT at" not in out
+    assert all(call[1] in ("portfolio", "market") for call in run.kite.calls)
