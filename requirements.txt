@@ -1,7 +1,7 @@
-kiteconnect
 crewai>=1.15,<2
 nsepython>=2.101
+gspread>=6,<7
 pydantic
 requests
 python-dotenv
-onetimepass
+tzdata

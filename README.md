@@ -4,18 +4,19 @@ Stockomate is an intelligent CLI application that monitors your Zerodha portfoli
 
 ## Features
 
-- **Portfolio Integration**: Connects with Zerodha Kite Connect to fetch real-time holdings.
+- **Portfolio Integration**: Reads your holdings through Zerodha's official [Kite CLI](https://github.com/zerodha/kite-cli).
 - **Performance Tracking**: Automatically identifies and highlights stocks with >10% unrealized gains.
 - **AI Analysis**: Uses **CrewAI** (powered by OpenAI) to:
     - Check current prices on NSE (through nsepython).
     - Consider the week's headlines from Google News. The report lists the headlines used, and says `NEWS MISSING` for any stock without them.
     - Provide buy/sell/hold recommendations.
-- **Daemon Mode**: Can run continuously to monitor your portfolio daily.
+- **Daemon Mode**: Checks once per trading day, after the market closes.
+- **History**: Adds each trading day's holdings to a Google Sheet.
 
 ## Prerequisites
 
 - **Python 3.10 to 3.13** (required by CrewAI)
-- **Zerodha Account**: You need an `api_key` and `access_token` from [Kite Connect](https://kite.trade/).
+- **Zerodha account and [Kite CLI](https://github.com/zerodha/kite-cli)**: No API key is needed.
 - **OpenAI API Key**: Required for the AI agents.
 
 ## Installation
@@ -46,36 +47,43 @@ Stockomate is an intelligent CLI application that monitors your Zerodha portfoli
 ## Usage
 
 ### Basic Run
-Run the tool once (if keys are in `.env`):
+Run the tool once, after signing in with `kite auth login`:
 ```bash
 ./venv/bin/python3 -m src.main
 ```
 
-Or with CLI args:
-```bash
-./venv/bin/python3 -m src.main --api-key YOUR_ZERODHA_API_KEY
-```
-*Note: If your `api-key` acts as the auth token in your setup, you can omit `--access-token`.*
-
-### Run with Automated Login
-If you don't have an access token, provide your credentials and TOTP secret. The app will log in and generate a token for that run. The token is never logged or saved:
+### Daily Login
+Zerodha ends every session around 06:00 IST, and exchange rules ask you to log in yourself once a day. Stockomate therefore never handles your password or 2FA code. Once a day, on the computer that runs Stockomate:
 
 ```bash
-./venv/bin/python3 -m src.main \
-  --api-key YOUR_API_KEY \
-  --api-secret YOUR_API_SECRET \
-  --username YOUR_USER_ID \
-  --password YOUR_PASSWORD \
-  --totp-secret YOUR_TOTP_SECRET
+kite auth login
 ```
-*Tip: Store these in `.env` to avoid typing them.*
+
+`kite doctor` shows whether you are signed in. If `kite` is not on the `PATH` of the program, set `KITE_CLI_PATH` in `.env`.
 
 ### Daemon Mode
-Run the tool in the background (checks periodically):
+Keep the tool running. It checks once per trading day at 16:00 IST:
 
 ```bash
-./venv/bin/python3 -m src.main --api-key YOUR_ZERODHA_API_KEY -d
+./venv/bin/python3 -m src.main -d
 ```
+
+- Change the time with `--run-at 17:30` or `STOCKOMATE_RUN_AT`. It must be 15:30 or later, so that the history holds closing prices.
+- If a login, data fetch or history write fails, you get one alert for that kind of failure and the check tries again every 15 minutes until midnight. Signing in late still records the day.
+- If a weekday passes without a completed check, you are told the next morning.
+- Market holidays are recognised from the last trade times of your holdings. If you are not signed in on a holiday, you still get the login alert.
+- The computer must be on and awake for the check to run.
+
+### History in Google Sheets
+Each trading day adds one row per holding to a tab named `History`. A day is never added twice.
+
+1. In [Google Cloud](https://console.cloud.google.com/), create a project, enable the **Google Sheets API**, create a **service account**, and download a JSON key for it.
+2. Save the key as `service_account.json` in this folder (git ignores that name) and set `GOOGLE_SERVICE_ACCOUNT_FILE=service_account.json` in `.env`. Never commit it.
+3. Create a Google Sheet and share it with the service account's email address as an **Editor**.
+4. Copy the long id from the sheet's address, `https://docs.google.com/spreadsheets/d/<id>/edit`, into `GOOGLE_SHEET_ID`.
+
+A single run (without `-d`) also adds the day if the market has closed.
+
 ### Phone Alerts
 Each check sends one Telegram message when a holding reaches a 10% gain or a 10% loss, measured from your average price. It alerts again only after the holding has been back inside the limits, or has reached the other limit.
 
@@ -119,7 +127,7 @@ View all available arguments:
 
 ## Tests
 
-The tests use made-up holdings. They do not contact Zerodha, NSE, a news site or an AI model.
+The tests use made-up holdings. They do not contact Zerodha, Google, NSE, a news site or an AI model.
 
 ```bash
 pip install -r requirements-dev.txt
@@ -129,10 +137,12 @@ python -m pytest
 ## Project Structure
 
 - `src/main.py`: Application entry point.
-- `src/client.py`: Wrapper for Zerodha KiteConnect.
+- `src/daily.py`: Decides when the check runs, and reports failures.
+- `src/kite_cli.py`: Read-only calls to Zerodha's Kite CLI.
+- `src/client.py`: Turns Kite's holdings into a portfolio.
+- `src/history.py`: Google Sheet history.
 - `src/orders.py`: Practice trades, limits and approval.
 - `src/agents.py`: CrewAI agents configuration.
 - `src/tools.py`: Stock price tools and the news lookup.
-- `src/log_safety.py`: Keeps tokens out of the log.
 - `src/models.py`: Pydantic data models.
 - `src/alerts.py`: Gain and loss checks, and the Telegram alert sender.

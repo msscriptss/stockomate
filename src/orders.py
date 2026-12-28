@@ -299,7 +299,7 @@ def kite_preview(proposal):
     --dry-run wins over any flag that sends, and a dry run needs no login, so the
     access token is taken out of the program's environment as well.
     """
-    kite = shutil.which("kite")
+    kite = shutil.which(os.getenv("KITE_CLI_PATH") or "kite")
     if not kite:
         return None
     command = [

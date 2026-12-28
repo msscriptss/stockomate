@@ -154,10 +154,11 @@ def test_daily_check_alerts_even_when_the_ai_step_fails(telegram, monkeypatch):
             raise RuntimeError("AI is down")
 
     monkeypatch.setitem(sys.modules, "src.agents", SimpleNamespace(StockCrew=BrokenCrew))
-    client = SimpleNamespace(fetch_portfolio=lambda: Portfolio(stocks=[
+    portfolio = Portfolio(stocks=[
         Stock(symbol="UP", quantity=1, average_price=100, current_price=120),
         Stock(symbol="FLAT", quantity=1, average_price=100, current_price=101),
-        Stock(symbol="DOWN", quantity=1, average_price=100, current_price=80)]))
-    run_analysis_cycle(client)
-    run_analysis_cycle(client)
+        Stock(symbol="DOWN", quantity=1, average_price=100, current_price=80)])
+    for _ in range(2):
+        with pytest.raises(RuntimeError):  # DailyCheck reports it
+            run_analysis_cycle(portfolio)
     assert [t.split()[0] for t in texts(telegram)] == ["UP", "DOWN"]

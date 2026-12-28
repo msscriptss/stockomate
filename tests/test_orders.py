@@ -247,11 +247,6 @@ def test_app_does_not_sell_shares_already_sold_in_practice(book, clock):
     assert propose_gain_sells(book, portfolio)[0] == []
 
 
-class FakeClient:
-    def fetch_portfolio(self):
-        return holdings(("UP", 5, 120))
-
-
 @pytest.fixture
 def cycle(monkeypatch):
     from unittest.mock import MagicMock
@@ -262,7 +257,7 @@ def cycle(monkeypatch):
 
 
 def test_app_run_proposes_but_records_nothing(cycle, book, capsys):
-    cycle(FakeClient(), practice_book=book)
+    cycle(holdings(("UP", 5, 120)), practice_book=book)
     assert [p.symbol for p in book.proposals()] == ["UP"]
     assert book.orders() == []
     assert "approve 1" in capsys.readouterr().out
@@ -347,6 +342,15 @@ def test_every_kite_call_is_a_dry_run_without_the_login_token(cli, fake_kite):
         "--transaction-type", "BUY", "--order-type", "LIMIT", "--quantity", "2",
         "--product", "CNC", "--price", "100.50", "--validity", "DAY"]
     assert call["token"] is None
+
+
+def test_preview_uses_the_same_kite_program_as_the_daily_check(cli, fake_kite, tmp_path, monkeypatch, capsys):
+    calls = fake_kite()
+    monkeypatch.setenv("KITE_CLI_PATH", str(tmp_path / "bin" / "kite"))
+    monkeypatch.setenv("PATH", str(tmp_path))
+    cli("propose", "buy", "TCS", "1", "100")
+    cli("approve", "1", answer="no")
+    assert len(calls()) == 1
 
 
 def test_preview_is_shown_before_approval(cli, fake_kite, capsys):

@@ -3,6 +3,7 @@ from typing import List, Optional
 
 class Stock(BaseModel):
     symbol: str
+    exchange: str = "NSE"
     quantity: int
     average_price: float
     current_price: Optional[float] = None
