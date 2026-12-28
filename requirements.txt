@@ -1,4 +1,4 @@
-crewai>=1.15,<2
+agno[openai,claude]>=3.3,<4
 nsepython>=2.101
 gspread>=6,<7
 pydantic

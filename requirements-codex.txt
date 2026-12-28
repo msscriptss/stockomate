@@ -1,0 +1,3 @@
+-r requirements.txt
+agno[codex]
+mcp>=2,<3

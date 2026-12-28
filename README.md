@@ -6,7 +6,7 @@ Stockomate is an intelligent CLI application that monitors your Zerodha portfoli
 
 - **Portfolio Integration**: Reads your holdings through Zerodha's official [Kite CLI](https://github.com/zerodha/kite-cli).
 - **Performance Tracking**: Automatically identifies and highlights stocks with >10% unrealized gains.
-- **AI Analysis**: Uses **CrewAI** (powered by OpenAI) to:
+- **AI Analysis**: Uses two **[Agno](https://docs.agno.com)** agents, on your Claude or ChatGPT account, OpenRouter, OpenAI or your own endpoint, to:
     - Check current prices on NSE (through nsepython).
     - Consider the week's headlines from Google News. The report lists the headlines used, and says `NEWS MISSING` for any stock without them.
     - Provide buy/sell/hold recommendations.
@@ -15,9 +15,9 @@ Stockomate is an intelligent CLI application that monitors your Zerodha portfoli
 
 ## Prerequisites
 
-- **Python 3.10 to 3.13** (required by CrewAI)
+- **Python 3.10 or newer**
 - **Zerodha account and [Kite CLI](https://github.com/zerodha/kite-cli)**: No API key is needed.
-- **OpenAI API Key**: Required for the AI agents.
+- **An AI service**: a Claude or ChatGPT subscription, an OpenRouter or OpenAI key, or an endpoint such as 9router. See [AI Service](#ai-service).
 
 ## Installation
 
@@ -31,18 +31,48 @@ Stockomate is an intelligent CLI application that monitors your Zerodha portfoli
    ```
 
 3. **Configure Environment**:
-   Export your OpenAI API Key (required for CrewAI agents to initialize the LLM):
-   ```bash
-   export OPENAI_API_KEY='sk-your-openai-api-key'
-   ```
-   
-   **Alternatively (Recommended)**:
    Create a `.env` file from the example:
    ```bash
    cp .env.example .env
    # Edit .env with your keys
    ```
-   This allows you to run the app without passing API keys every time.
+   Git ignores `.env`. Keep keys and endpoint addresses there only.
+
+## AI Service
+
+Set these in `.env`. To switch service, change them and run Stockomate again.
+
+| `AI_PROVIDER` | Uses | Also set |
+| --- | --- | --- |
+| `claude` (default) | Your Claude account | Nothing. `AI_MODEL` is optional (default `claude-opus-5-6`) |
+| `codex` | Your ChatGPT account | Nothing. `AI_MODEL` is optional (default `gpt-6.2-sol`) |
+| `openrouter` | An [OpenRouter](https://openrouter.ai/settings/keys) key | `AI_API_KEY`, `AI_MODEL` (such as `anthropic/claude-sonnet-5.6`) |
+| `openai` | An OpenAI key | `AI_API_KEY`, `AI_MODEL` |
+| `openai` | Any endpoint that speaks the OpenAI protocol, such as [9router](https://github.com/decolua/9router) | `AI_BASE_URL` (9router: `http://localhost:20128/v1`), `AI_MODEL`, and `AI_API_KEY` if the endpoint asks for one |
+
+The model must support tool calls, because the first agent looks up prices with a tool.
+
+### Claude account
+Sign in once on the computer that runs Stockomate: install [Claude Code](https://code.claude.com/docs/en/setup), run `claude auth login`, and choose your Claude subscription. For a computer without a browser, run `claude setup-token` elsewhere and put the token in `CLAUDE_CODE_OAUTH_TOKEN` in `.env`. It lasts one year.
+
+- Each analysis counts toward the usage limits of your plan. `ANTHROPIC_API_KEY` is ignored, so a forgotten key is never billed.
+- The agents run with all of Claude Code's own tools turned off. They can only look up stock prices.
+- This is for running Stockomate yourself, with your own account. Anthropic [does not allow](https://code.claude.com/docs/en/legal-and-compliance#authentication-and-credential-use) an app to serve other people through a subscription.
+
+### ChatGPT account
+This runs the agents through OpenAI's Codex. Install it (about 450 MB) and sign in once on the computer that runs Stockomate:
+
+```bash
+pip install -r requirements-codex.txt
+python -m src.codex
+```
+
+Add `--device-auth` to the second command on a computer without a browser.
+
+- Each analysis counts toward the Codex limits of your ChatGPT plan. `OPENAI_API_KEY` is ignored, so a forgotten key is never billed.
+- The sign-in is kept in `~/.stockomate/codex`, apart from any other Codex you use. Treat that folder like a password.
+- The agents cannot run commands, read your files or browse the web. They can only look up stock prices.
+- OpenAI [recommends an API key](https://learn.chatgpt.com/docs/auth) for automated use. If the sign-in stops working, run `python -m src.codex` again.
 
 ## Usage
 
@@ -113,11 +143,9 @@ python -m src.orders reject 1
 - If [Kite CLI](https://github.com/zerodha/kite-cli) is installed, `approve` first shows its dry run of the order. It runs with `--dry-run` and without your Kite login token.
 - Trades are kept in `practice_trades.db`, which git ignores.
 
-### Cost Optimization
-To reduce OpenAI token usage and latency:
-1.  **Use a cheaper model**: Set `OPENAI_MODEL_NAME=gpt-4o-mini` or `gpt-3.5-turbo` in your `.env`.
-2.  The agents are optimized to use concise prompts.
-3.  The concurrent scraper reduces total execution time (latency).
+### Cost
+The AI runs only when a holding has gained more than 10%. To spend less, set `AI_MODEL` to a smaller model, such as `claude-haiku-5-5` with a Claude account.
+
 ### Help
 View all available arguments:
 
@@ -142,7 +170,10 @@ python -m pytest
 - `src/client.py`: Turns Kite's holdings into a portfolio.
 - `src/history.py`: Google Sheet history.
 - `src/orders.py`: Practice trades, limits and approval.
-- `src/agents.py`: CrewAI agents configuration.
+- `src/agents.py`: The two agents and their instructions.
+- `src/ai.py`: Chooses the AI service from the settings.
+- `src/codex.py`: Codex setup and its ChatGPT sign-in.
+- `src/price_server.py`: Gives Codex the stock price tools.
 - `src/tools.py`: Stock price tools and the news lookup.
 - `src/models.py`: Pydantic data models.
 - `src/alerts.py`: Gain and loss checks, and the Telegram alert sender.

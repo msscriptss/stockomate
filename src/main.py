@@ -95,7 +95,7 @@ def run_analysis_cycle(portfolio: Portfolio, practice_book=None):
     if not high_gainers:
         return
 
-    # Trigger CrewAI Agents
+    # Imported here: the AI libraries are slow to load and most runs don't need them
     from .agents import StockCrew
     crew = StockCrew()
     logger.info("Starting AI Analysis...")

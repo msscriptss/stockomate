@@ -17,7 +17,7 @@ class TestConcurrency:
         
         tickers = "A,B,C,D,E"
         start_time = time.time()
-        StockTools.scrape_stock_prices.run(tickers)
+        StockTools.scrape_stock_prices(tickers)
         end_time = time.time()
         
         duration = end_time - start_time
