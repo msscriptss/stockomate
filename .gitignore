@@ -41,3 +41,6 @@ alert_state.json.tmp
 
 # Google key for the history sheet
 service_account*.json
+
+# Practice trades
+practice_trades.db*

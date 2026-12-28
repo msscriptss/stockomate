@@ -28,6 +28,8 @@ def service(monkeypatch, mock_nse):
         "SAMPLEUP": "SampleUp wins order - Example Times (Fri, 25 Dec 2026)",
         "SAMPLEFREE": "NEWS MISSING: the lookup failed (ConnectionError)",
     }.get(symbol, "NEWS MISSING: no headlines found in the last 7 days"))
+    # A developer's .env may hold a real Telegram bot, so made-up holdings must not reach the alerts.
+    monkeypatch.setattr(main, "check_and_alert", lambda portfolio: None)
     mock_nse.nse_eq.return_value = {"priceInfo": {"lastPrice": 126.5}}
     fake = FakeAI()
     yield fake

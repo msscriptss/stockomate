@@ -4,6 +4,7 @@ import sys
 import logging
 import os
 from datetime import datetime
+from functools import partial
 from dotenv import load_dotenv
 
 # Load environment variables from .env file
@@ -23,11 +24,21 @@ def main():
     parser.add_argument("-d", "--daemon", action="store_true", help="Keep running and check once per trading day")
     parser.add_argument("--run-at", default=os.getenv("STOCKOMATE_RUN_AT", f"{DEFAULT_RUN_AT:%H:%M}"),
                         help="Time of the daily check in IST, 15:30 or later (default: %(default)s)")
+    parser.add_argument("--practice-trades", action="store_true", help="Propose practice sells for high gainers (nothing is recorded until you approve it)")
     args = parser.parse_args()
+
+    practice_book = None
+    if args.practice_trades:
+        from .orders import OrderError, open_book
+        try:
+            practice_book = open_book()
+        except OrderError as e:
+            parser.error(str(e))
 
     try:
         run_at = datetime.strptime(args.run_at, "%H:%M").time()
-        check = DailyCheck(ZerodhaClient(), open_history(), run_analysis_cycle, send_alert, run_at)
+        analyse = partial(run_analysis_cycle, practice_book=practice_book)
+        check = DailyCheck(ZerodhaClient(), open_history(), analyse, send_alert, run_at)
     except ValueError as error:
         parser.error(f"--run-at: {error}")
 
@@ -52,7 +63,7 @@ def open_history():
     logger.warning("GOOGLE_SHEET_ID or GOOGLE_SERVICE_ACCOUNT_FILE is not set, so no history will be kept.")
     return None
 
-def run_analysis_cycle(portfolio: Portfolio):
+def run_analysis_cycle(portfolio: Portfolio, practice_book=None):
     logger.info(f"Fetched {len(portfolio.stocks)} stocks.")
 
     print("\n--- Current Portfolio ---")
@@ -71,6 +82,17 @@ def run_analysis_cycle(portfolio: Portfolio):
             print(f"- {stock.symbol}: {stock.profit_loss_percent:.2f}% gain")
     else:
         logger.info("No stocks with > 10% gain found. Skipping AI analysis.")
+
+    if practice_book is not None:
+        from .orders import propose_gain_sells
+        proposed, skipped = propose_gain_sells(practice_book, portfolio)
+        print("\nPractice trades waiting for your approval:")
+        for p in proposed:
+            print(f"- {p}\n  python -m src.orders approve {p.id}")
+        for message in skipped:
+            print(f"- Skipped {message}")
+
+    if not high_gainers:
         return
 
     # Imported here: the AI libraries are slow to load and most runs don't need them
