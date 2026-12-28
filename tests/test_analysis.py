@@ -34,6 +34,8 @@ def client(monkeypatch, llm):
     }.get(symbol, "NEWS MISSING: no headlines found in the last 7 days"))
     crew_class = agents.StockCrew
     monkeypatch.setattr(agents, "StockCrew", lambda: crew_class(llm=llm))
+    # A developer's .env may hold a real Telegram bot, so made-up holdings must not reach the alerts.
+    monkeypatch.setattr(main, "check_and_alert", MagicMock())
     return MagicMock()
 
 
