@@ -24,8 +24,8 @@ class Portfolio(BaseModel):
     def calculate_metrics(self):
         """
         Updates profit_loss_percent for all stocks if current_price is available.
-        Shares that cost nothing (e.g. bonus shares) have no meaningful gain, so they stay None.
         """
         for stock in self.stocks:
-            if stock.current_price is not None and stock.average_price:
+            # Bonus or transferred shares can have an average price of 0.
+            if stock.current_price is not None and stock.average_price > 0:
                 stock.profit_loss_percent = ((stock.current_price - stock.average_price) / stock.average_price) * 100

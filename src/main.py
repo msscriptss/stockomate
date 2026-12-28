@@ -11,6 +11,7 @@ load_dotenv()
 from .client import ZerodhaClient
 from .log_safety import RedactingFormatter, hide_from_logs
 from .models import Portfolio
+from .alerts import check_and_alert
 # from .agents import StockAnalyst # Will be implemented later
 
 log_handler = logging.StreamHandler()
@@ -26,6 +27,7 @@ def main():
     parser.add_argument("--username", required=False, default=os.getenv("ZERODHA_USERNAME"), help="Zerodha Username (for auto-login)")
     parser.add_argument("--password", required=False, default=os.getenv("ZERODHA_PASSWORD"), help="Zerodha Password (for auto-login)")
     parser.add_argument("--totp-secret", required=False, default=os.getenv("ZERODHA_TOTP_SECRET"), help="Zerodha TOTP Secret (for auto-login)")
+    parser.add_argument("--practice-trades", action="store_true", help="Propose practice sells for high gainers (nothing is recorded until you approve it)")
     parser.add_argument("-d", "--daemon", action="store_true", help="Run in daemon mode")
     
     args = parser.parse_args()
@@ -71,11 +73,19 @@ def main():
     # Initialize Client
     client = ZerodhaClient(api_key=api_key, access_token=access_token)
 
+    practice_book = None
+    if args.practice_trades:
+        from .orders import OrderError, open_book
+        try:
+            practice_book = open_book()
+        except OrderError as e:
+            parser.error(str(e))
+
     if args.daemon:
         logger.info("Running in daemon mode. Press Ctrl+C to exit.")
         try:
             while True:
-                run_analysis_cycle(client)
+                run_analysis_cycle(client, practice_book)
                 # Sleep for a day or configurable interval? 
                 # Requirement says "fetch portfolio stocks once per day"
                 # For demo purposes, let's say we check periodically or user wants to keep it running.
@@ -85,9 +95,9 @@ def main():
         except KeyboardInterrupt:
             logger.info("Stopping daemon...")
     else:
-        run_analysis_cycle(client)
+        run_analysis_cycle(client, practice_book)
 
-def run_analysis_cycle(client: ZerodhaClient):
+def run_analysis_cycle(client: ZerodhaClient, practice_book=None):
     logger.info("Fetching portfolio...")
     try:
         portfolio = client.fetch_portfolio()
@@ -100,6 +110,7 @@ def run_analysis_cycle(client: ZerodhaClient):
         
         # Identify stocks with > 10% gain
         portfolio.calculate_metrics() # Ensure metrics are updated
+        check_and_alert(portfolio)
         high_gainers = [s for s in portfolio.stocks if s.profit_loss_percent is not None and s.profit_loss_percent > 10]
         
         if high_gainers:
@@ -109,6 +120,15 @@ def run_analysis_cycle(client: ZerodhaClient):
         else:
             logger.info("No stocks with > 10% gain found. Skipping AI analysis.")
             return
+
+        if practice_book is not None:
+            from .orders import propose_gain_sells
+            proposed, skipped = propose_gain_sells(practice_book, portfolio)
+            print("\nPractice trades waiting for your approval:")
+            for p in proposed:
+                print(f"- {p}\n  python -m src.orders approve {p.id}")
+            for message in skipped:
+                print(f"- Skipped {message}")
 
         # Trigger CrewAI Agents
         from .agents import StockCrew

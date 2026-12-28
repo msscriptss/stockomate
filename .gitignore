@@ -34,3 +34,10 @@ wheels/
 
 # Logs
 *.log
+
+# Alert history (lists your holdings)
+alert_state.json
+alert_state.json.tmp
+
+# Practice trades
+practice_trades.db*

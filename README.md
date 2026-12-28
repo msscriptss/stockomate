@@ -76,6 +76,35 @@ Run the tool in the background (checks periodically):
 ```bash
 ./venv/bin/python3 -m src.main --api-key YOUR_ZERODHA_API_KEY -d
 ```
+### Phone Alerts
+Each check sends one Telegram message when a holding reaches a 10% gain or a 10% loss, measured from your average price. It alerts again only after the holding has been back inside the limits, or has reached the other limit.
+
+1. In Telegram, message `@BotFather`, send `/newbot`, and copy the token into `TELEGRAM_BOT_TOKEN` in `.env`.
+2. Send your new bot any message, then open `https://api.telegram.org/bot<token>/getUpdates` in a browser. Copy the number at `message.chat.id` into `TELEGRAM_CHAT_ID`.
+3. Send a test message:
+   ```bash
+   ./venv/bin/python3 -c "from dotenv import load_dotenv; load_dotenv('.env'); from src.alerts import send_alert; send_alert('Stockomate test')"
+   ```
+
+Change the limits with `GAIN_ALERT_PERCENT` and `LOSS_ALERT_PERCENT`. Alerts already sent are remembered in `alert_state.json` (move it with `ALERT_STATE_FILE`); keep that file between runs, or alerts will repeat.
+
+### Practice Trades
+Practice trades are simulated. Nothing in this app sends an order to Zerodha.
+
+```bash
+python -m src.main --practice-trades          # propose sells for stocks up more than 10%
+python -m src.orders propose buy TCS 2 3100   # propose a trade yourself
+python -m src.orders list                     # see what waits for you
+python -m src.orders approve 1                # asks you to type yes
+python -m src.orders reject 1
+```
+
+- A practice trade is saved only after you approve it. A proposal expires at midnight, India time.
+- **Limits (guesses, please set your own in `.env`)**: `PRACTICE_MAX_ORDER_INR=10000` for one order and `PRACTICE_DAILY_LIMIT_INR=25000` for all approved buys and sells in a day.
+- Each stock can be bought once and sold once per day.
+- If [Kite CLI](https://github.com/zerodha/kite-cli) is installed, `approve` first shows its dry run of the order. It runs with `--dry-run` and without your Kite login token.
+- Trades are kept in `practice_trades.db`, which git ignores.
+
 ### Cost Optimization
 To reduce OpenAI token usage and latency:
 1.  **Use a cheaper model**: Set `OPENAI_MODEL_NAME=gpt-4o-mini` or `gpt-3.5-turbo` in your `.env`.
@@ -101,7 +130,9 @@ python -m pytest
 
 - `src/main.py`: Application entry point.
 - `src/client.py`: Wrapper for Zerodha KiteConnect.
+- `src/orders.py`: Practice trades, limits and approval.
 - `src/agents.py`: CrewAI agents configuration.
 - `src/tools.py`: Stock price tools and the news lookup.
 - `src/log_safety.py`: Keeps tokens out of the log.
 - `src/models.py`: Pydantic data models.
+- `src/alerts.py`: Gain and loss checks, and the Telegram alert sender.
